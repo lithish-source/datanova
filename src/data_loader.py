@@ -79,6 +79,12 @@ class DataLoader:
         -------
         pd.DataFrame
         """
+        if not os.path.isfile(path):
+            raise FileNotFoundError(
+                f"Input file not found: '{path}'. "
+                f"Please check the path and try again."
+            )
+
         ext = Path(path).suffix.lower()
         fmt = self._READERS.get(ext)
         if fmt is None:
@@ -189,7 +195,20 @@ class DataLoader:
     # Private readers
     # ------------------------------------------------------------------
     def _load_csv(self, path: str, **kwargs: Any) -> pd.DataFrame:
-        return pd.read_csv(path, **kwargs)
+        if "encoding" in kwargs:
+            return pd.read_csv(path, **kwargs)
+
+        for enc in ["utf-8", "iso-8859-1", "cp1252"]:
+            try:
+                df = pd.read_csv(path, encoding=enc, **kwargs)
+                logger.info("CSV loaded successfully with encoding='%s'.", enc)
+                return df
+            except UnicodeDecodeError:
+                logger.debug("Encoding '%s' failed for '%s', trying next.", enc, path)
+                continue
+
+        logger.warning("All primary encodings failed. Falling back to utf-8 with error replacement.")
+        return pd.read_csv(path, encoding="utf-8", encoding_errors="replace", **kwargs)
 
     def _load_excel(
         self, path: str, *, sheet_name: str | int = 0, **kwargs: Any
@@ -197,7 +216,20 @@ class DataLoader:
         return pd.read_excel(path, sheet_name=sheet_name, engine="openpyxl", **kwargs)
 
     def _load_json(self, path: str, **kwargs: Any) -> pd.DataFrame:
-        return pd.read_json(path, **kwargs)
+        if "encoding" in kwargs:
+            return pd.read_json(path, **kwargs)
+
+        for enc in ["utf-8", "iso-8859-1", "cp1252"]:
+            try:
+                df = pd.read_json(path, encoding=enc, **kwargs)
+                logger.info("JSON loaded successfully with encoding='%s'.", enc)
+                return df
+            except (UnicodeDecodeError, ValueError):
+                continue
+
+        logger.warning("All JSON encodings failed. Falling back to utf-8 with replacement.")
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return pd.read_json(f, **kwargs)
 
     def _load_sqlite(self, path: str, *, table_name: str = "data") -> pd.DataFrame:
         if not os.path.isfile(path):

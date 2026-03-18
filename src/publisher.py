@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -90,8 +91,9 @@ class PipelineController:
             "default_file", "data/raw/sample_sales.csv"
         )
         logger.info("=" * 60)
-        logger.info("Pipeline START  ←  %s", src)
+        logger.info("Pipeline START  <-  %s", src)
         logger.info("=" * 60)
+        t_start = time.time()
 
         # 1. Load
         logger.info("[1/5] Loading data …")
@@ -127,10 +129,11 @@ class PipelineController:
             clean_df.to_csv(out_csv, index=False)
             logger.info("Cleaned data saved → %s", out_csv)
 
+        elapsed = time.time() - t_start
         logger.info("=" * 60)
-        logger.info("Pipeline COMPLETE  ✅")
-        logger.info("  Report  → %s", report_path)
-        logger.info("  Charts  → %s  (%d files)", self.graphs_dir, len(chart_paths))
+        logger.info("Pipeline COMPLETE  (%.1fs elapsed)", elapsed)
+        logger.info("  Report  -> %s", report_path)
+        logger.info("  Charts  -> %s  (%d files)", self.graphs_dir, len(chart_paths))
         logger.info("=" * 60)
 
         return {

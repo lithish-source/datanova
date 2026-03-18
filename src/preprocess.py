@@ -40,6 +40,7 @@ class Preprocessor:
         self.outlier_method: str = cfg.get("outlier_method", "iqr")
         self.outlier_threshold: float = cfg.get("outlier_threshold", 1.5)
         self.feature_engineering: bool = cfg.get("feature_engineering", True)
+        self.missing_drop_threshold: float = cfg.get("missing_drop_threshold", 0.8)
 
         self._log: List[str] = []
         logger.info("Preprocessor initialised (strategy=%s).", self.missing_strategy)
@@ -94,10 +95,10 @@ class Preprocessor:
             # Try date parsing
             if df[col].dtype == object:
                 try:
-                    converted = pd.to_datetime(df[col], infer_datetime_format=True)
+                    converted = pd.to_datetime(df[col], format="mixed", dayfirst=False)
                     if converted.notna().sum() > len(df) * 0.5:
                         df[col] = converted
-                        msg = f"Column '{col}' → datetime"
+                        msg = f"Column '{col}' -> datetime"
                         self._log.append(msg)
                         logger.debug(msg)
                 except (ValueError, TypeError):
@@ -131,6 +132,15 @@ class Preprocessor:
             return df
 
         logger.info("Missing values detected: %d total.", total_missing)
+
+        # Drop columns where missing % exceeds threshold
+        missing_pct = df.isna().mean()
+        cols_to_drop = missing_pct[missing_pct > self.missing_drop_threshold].index.tolist()
+        if cols_to_drop:
+            df = df.drop(columns=cols_to_drop)
+            msg = f"Dropped {len(cols_to_drop)} columns with >{self.missing_drop_threshold*100:.0f}% missing: {cols_to_drop}"
+            self._log.append(msg)
+            logger.info(msg)
 
         for col in df.columns:
             n_miss = int(df[col].isna().sum())
@@ -196,6 +206,7 @@ class Preprocessor:
 
     def _engineer_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """Create derived features from datetime and numeric columns."""
+        # --- Datetime features ---
         datetime_cols = df.select_dtypes(include="datetime").columns.tolist()
         for col in datetime_cols:
             df[f"{col}_year"] = df[col].dt.year
@@ -206,14 +217,24 @@ class Preprocessor:
             self._log.append(msg)
             logger.info(msg)
 
-        # Revenue-per-unit example (domain-aware but safe)
-        if "revenue" in df.columns and "units_sold" in df.columns:
-            df["revenue_per_unit"] = np.where(
-                df["units_sold"] > 0,
-                df["revenue"] / df["units_sold"],
+        # --- Ratio features (generic: any pair of numeric columns) ---
+        numeric_cols = [
+            c for c in df.select_dtypes(include="number").columns
+            if c != "is_outlier" and not c.endswith(("_year", "_month", "_dayofweek", "_quarter"))
+        ]
+        ratios_created = 0
+        if len(numeric_cols) >= 2:
+            # Create ratio of first two numeric cols as a generic feature
+            col_a, col_b = numeric_cols[0], numeric_cols[1]
+            ratio_name = f"{col_a}_per_{col_b}"
+            df[ratio_name] = np.where(
+                df[col_b] > 0,
+                df[col_a] / df[col_b],
                 0,
             )
-            self._log.append("Engineered 'revenue_per_unit'.")
-            logger.info("Engineered 'revenue_per_unit'.")
+            ratios_created += 1
+            msg = f"Engineered ratio '{ratio_name}'."
+            self._log.append(msg)
+            logger.info(msg)
 
         return df

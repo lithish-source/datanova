@@ -80,11 +80,13 @@ class VisualizationEngine:
         if dt_cols:
             self._time_series(df, dt_cols[0], numeric_cols)
         self._pairplot(df, numeric_cols)
+        self._categorical_bars(df)
 
         # --- Interactive Plotly charts ---
         if self.interactive:
             self._plotly_distribution(df, numeric_cols)
-            self._plotly_scatter_matrix(df, numeric_cols)
+            if len(numeric_cols) >= 2:
+                self._plotly_scatter_matrix(df, numeric_cols)
             if dt_cols:
                 self._plotly_time_series(df, dt_cols[0], numeric_cols)
 
@@ -223,6 +225,28 @@ class VisualizationEngine:
         plt.close("all")
         self._paths.append(path)
         logger.debug("Saved pairplot.")
+
+    def _categorical_bars(self, df: pd.DataFrame) -> None:
+        """Bar charts showing top categories for each categorical column."""
+        cat_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()[:6]
+        if not cat_cols:
+            return
+        ncols = min(3, len(cat_cols))
+        nrows = (len(cat_cols) + ncols - 1) // ncols
+        fig, axes = plt.subplots(nrows, ncols, figsize=(16, 4 * nrows))
+        axes = np.array(axes).flatten()
+        palette = sns.color_palette(self.palette, 10)
+        for i, col in enumerate(cat_cols):
+            vc = df[col].value_counts().head(10)
+            axes[i].barh(vc.index.astype(str), vc.values, color=palette[:len(vc)])
+            axes[i].set_title(col, fontsize=10, fontweight="bold")
+            axes[i].set_xlabel("Count")
+            axes[i].invert_yaxis()
+        for j in range(i + 1, len(axes)):
+            axes[j].set_visible(False)
+        fig.suptitle("Category Distributions", fontsize=14, fontweight="bold", y=1.01)
+        fig.tight_layout()
+        self._save(fig, "categorical_bars.png")
 
     # ------------------------------------------------------------------
     # Interactive Plotly charts

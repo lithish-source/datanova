@@ -63,6 +63,7 @@ class EDAAnalyzer:
             "distribution":     self._distribution(df),
             "trends":           self._trend_detection(df),
             "top_correlations": self._top_correlations(df),
+            "categorical":      self._categorical_analysis(df),
         }
         logger.info("EDA complete.")
         return self.results
@@ -111,16 +112,23 @@ class EDAAnalyzer:
         dist: Dict[str, Dict] = {}
         for col in numeric.columns:
             series = numeric[col].dropna()
+            if len(series) < 3:
+                continue
             skew   = float(series.skew())
             kurt   = float(series.kurtosis())
-            _, pval = scipy_stats.normaltest(series)
+            # normaltest requires at least 8 samples
+            try:
+                _, pval = scipy_stats.normaltest(series)
+                is_normal = bool(pval > 0.05)
+            except Exception:
+                is_normal = None  # insufficient data for test
             dist[col] = {
                 "mean":          float(series.mean()),
                 "median":        float(series.median()),
                 "std":           float(series.std()),
                 "skewness":      round(skew, 4),
                 "kurtosis":      round(kurt, 4),
-                "is_normal_p05": bool(pval > 0.05),
+                "is_normal_p05": is_normal,
             }
         logger.debug("Distribution analysis for %d columns.", len(dist))
         return dist
@@ -154,3 +162,18 @@ class EDAAnalyzer:
 
         logger.debug("Trend detection done for %d columns.", len(trends))
         return trends
+
+    def _categorical_analysis(self, df: pd.DataFrame) -> Dict[str, Dict]:
+        """Compute value counts and unique counts for categorical columns."""
+        cat_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
+        result: Dict[str, Dict] = {}
+        for col in cat_cols:
+            vc = df[col].value_counts()
+            result[col] = {
+                "unique_count": int(df[col].nunique()),
+                "top_value":    str(vc.index[0]) if len(vc) > 0 else None,
+                "top_freq":     int(vc.iloc[0]) if len(vc) > 0 else 0,
+                "top_5":        vc.head(5).to_dict(),
+            }
+        logger.debug("Categorical analysis for %d columns.", len(result))
+        return result

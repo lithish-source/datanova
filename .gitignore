@@ -34,3 +34,9 @@ Thumbs.db
 # Secrets / environment
 .env
 *.key
+.streamlit/secrets.toml
+
+# Databases
+data/*.db
+data/*.sqlite
+data/*.sqlite3
