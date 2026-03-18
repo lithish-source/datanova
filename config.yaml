@@ -1,0 +1,50 @@
+# ============================================================
+# Pipeline Configuration
+# ============================================================
+
+project:
+  name: "Automated Data Pipeline"
+  version: "1.0.0"
+
+paths:
+  raw_data: "data/raw"
+  processed_data: "data/processed"
+  graphs: "outputs/graphs"
+  reports: "outputs/reports"
+  logs: "logs"
+
+data_source:
+  # Default file to process when running main.py without arguments
+  default_file: "data/raw/sample_sales.csv"
+  # Supported formats: csv, excel, json, api, sqlite
+  format: "csv"
+
+preprocessing:
+  handle_missing: true
+  missing_strategy: "median"          # mean | median | mode | drop
+  remove_duplicates: true
+  detect_outliers: true
+  outlier_method: "iqr"               # iqr | zscore
+  outlier_threshold: 1.5              # IQR multiplier or z-score limit
+  feature_engineering: true
+
+eda:
+  correlation_method: "pearson"       # pearson | spearman | kendall
+  top_n_features: 10
+  distribution_bins: 30
+
+visualization:
+  style: "seaborn-v0_8-darkgrid"
+  figure_dpi: 150
+  palette: "viridis"
+  interactive: true                   # Generate Plotly charts
+
+report:
+  title: "Automated EDA Report"
+  format: "html"                      # html | pdf
+  include_plots: true
+  include_statistics: true
+
+logging:
+  level: "INFO"                       # DEBUG | INFO | WARNING | ERROR
+  log_file: "logs/pipeline.log"
