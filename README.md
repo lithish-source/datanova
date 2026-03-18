@@ -1,3 +1,4 @@
+
 # DataNova — Automated Data Analytics Pipeline
 
 > **A production-ready, end-to-end Python system for automated data acquisition, preprocessing, exploratory data analysis, visualization, and reporting.**
@@ -191,8 +192,6 @@ DataLoader ──► Preprocessor ──► EDAAnalyzer
                            PipelineController
                             (orchestrates all)
 ```
-
----
 
 ## License
 
