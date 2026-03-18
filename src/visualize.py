@@ -94,15 +94,21 @@ class VisualizationEngine:
         return list(self._paths)
 
     def _get_plottable_cat_cols(self, df: pd.DataFrame) -> List[str]:
-        """Filter out high-cardinality categorical columns (e.g. IDs, Names) to keep charts readable."""
+        """Filter out high-cardinality categorical columns and uniform distributions to keep charts readable."""
         cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
         valid = []
         n_rows = len(df)
         for c in cols:
             n_unique = df[c].nunique()
-            if n_unique == 0 or n_unique == 1: continue
-            if n_unique > 20: continue
-            if n_rows > 10 and (n_unique / n_rows) > 0.5: continue
+            if n_unique <= 1: continue
+            if n_unique > 15: continue # Tighter threshold
+            if n_rows > 10 and (n_unique / n_rows) > 0.4: continue
+            
+            # Skip perfectly uniform distributions (results in a useless flat bar chart)
+            counts = df[c].value_counts()
+            if counts.std() == 0 or (counts.max() == counts.min()):
+                continue
+                
             valid.append(c)
         return valid
 
