@@ -93,6 +93,19 @@ class VisualizationEngine:
         logger.info("Generated %d charts.", len(self._paths))
         return list(self._paths)
 
+    def _get_plottable_cat_cols(self, df: pd.DataFrame) -> List[str]:
+        """Filter out high-cardinality categorical columns (e.g. IDs, Names) to keep charts readable."""
+        cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
+        valid = []
+        n_rows = len(df)
+        for c in cols:
+            n_unique = df[c].nunique()
+            if n_unique == 0 or n_unique == 1: continue
+            if n_unique > 20: continue
+            if n_rows > 10 and (n_unique / n_rows) > 0.5: continue
+            valid.append(c)
+        return valid
+
     # ------------------------------------------------------------------
     # Static charts
     # ------------------------------------------------------------------
@@ -209,7 +222,7 @@ class VisualizationEngine:
         if len(cols) < 2:
             return
         hue = None
-        cat_cols = df.select_dtypes(include="object").columns.tolist()
+        cat_cols = self._get_plottable_cat_cols(df)
         if cat_cols:
             hue = cat_cols[0]
         g = sns.pairplot(
@@ -228,7 +241,7 @@ class VisualizationEngine:
 
     def _categorical_bars(self, df: pd.DataFrame) -> None:
         """Bar charts showing top categories for each categorical column."""
-        cat_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()[:6]
+        cat_cols = self._get_plottable_cat_cols(df)[:6]
         if not cat_cols:
             return
         ncols = min(3, len(cat_cols))
@@ -286,7 +299,7 @@ class VisualizationEngine:
         cols = [c for c in cols if c != "is_outlier"][:5]
         if len(cols) < 2:
             return
-        cat_cols = df.select_dtypes(include="object").columns.tolist()
+        cat_cols = self._get_plottable_cat_cols(df)
         color_col = cat_cols[0] if cat_cols else None
         fig = px.scatter_matrix(
             df[cols + ([color_col] if color_col else [])].dropna(),
